@@ -6,7 +6,8 @@
  * Ce que ces tests protègent :
  *  - rien ne sonne ni ne plante avant le déblocage (premier geste) ;
  *  - le déblocage crée le contexte dans le geste, passe la session audio en
- *    « playback » quand l'API existe (mode silencieux de l'iPhone) ;
+ *    « ambient » quand l'API existe (validé sur iPhone : par-dessus la musique,
+ *    et même en mode silencieux) ;
  *  - sans Web Audio, un état lisible (« unavailable »), jamais d'exception ;
  *  - les bips partent à l'heure audio demandée, dans l'ordre, et chaque son a
  *    sa propre signature (on les distingue à l'oreille) ;
@@ -92,14 +93,14 @@ describe('déblocage au premier geste', () => {
     expect(player.state).toBe('running');
   });
 
-  it('passe la session audio en « playback » quand l’API existe', async () => {
+  it('passe la session audio en « ambient » quand l’API existe', async () => {
     const audioSession = { type: 'auto' };
     const { player } = setup({ audioSession });
 
     await player.unlock();
 
-    expect(audioSession.type).toBe('playback');
-    expect(player.sessionType).toBe('playback');
+    expect(audioSession.type).toBe('ambient');
+    expect(player.sessionType).toBe('ambient');
   });
 
   it('sans API de session audio, débloque quand même', async () => {

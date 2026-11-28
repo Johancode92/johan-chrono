@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useSyncExternalStore } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import {
   AUDIO_SESSION_TYPES,
   sound,
@@ -41,11 +41,11 @@ const WAKE_LOCK_LABELS: Record<WakeLockStatus, string> = {
 };
 
 const SESSION_LABELS: Record<AudioSessionType, string> = {
-  playback: 'playback (sonne en mode silencieux)',
+  ambient: 'ambient (par défaut, validé sur iPhone)',
+  auto: 'auto (choix de Safari)',
+  playback: 'playback (muet avec de la musique)',
   transient: 'transient (notification)',
   'transient-solo': 'transient-solo (coupe le reste)',
-  ambient: 'ambient (se mêle à la musique)',
-  auto: 'auto (choix de Safari)',
 };
 
 function useSound() {
@@ -93,6 +93,23 @@ function playIn10Seconds() {
   sound.schedule('finish', sound.now() + 10);
 }
 
+function isSessionType(value: string | null): value is AudioSessionType {
+  return (AUDIO_SESSION_TYPES as readonly string[]).includes(value ?? '');
+}
+
+/**
+ * Changer de type en cours de route ne suffit pas toujours à iOS : la page se
+ * recharge avec le type dans l'adresse (`#/sons?session=ambient`), qui
+ * s'applique avant le premier son. Marche aussi dans l'app installée, qui n'a
+ * pas de bouton « recharger ».
+ */
+function reloadWithSessionType(type: AudioSessionType) {
+  const url = new URL(window.location.href);
+  url.hash = `#/sons?session=${type}`;
+  window.history.replaceState(null, '', url);
+  window.location.reload();
+}
+
 const buttonClass =
   'min-h-touch w-full rounded-lg border border-ink bg-paper-raised px-4 text-left font-medium active:bg-line';
 
@@ -100,6 +117,11 @@ export function SoundTestScreen() {
   const audio = useSound();
   const lock = useWakeLock();
   const lockWanted = lock.status === 'active' || lock.status === 'pending';
+  const requestedSession = useSearchParams()[0].get('session');
+
+  useEffect(() => {
+    if (isSessionType(requestedSession)) sound.setSessionType(requestedSession);
+  }, [requestedSession]);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 px-4 pt-safe pb-safe">
@@ -178,7 +200,9 @@ export function SoundTestScreen() {
             <span>Type de session audio</span>
             <select
               value={audio.sessionType}
-              onChange={(e) => sound.setSessionType(e.target.value as AudioSessionType)}
+              onChange={(e) => {
+                if (isSessionType(e.target.value)) reloadWithSessionType(e.target.value);
+              }}
               className="min-h-touch rounded-lg border border-ink bg-paper-raised px-3"
             >
               {AUDIO_SESSION_TYPES.map((type) => (

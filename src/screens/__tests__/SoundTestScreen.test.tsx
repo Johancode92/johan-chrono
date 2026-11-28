@@ -7,7 +7,9 @@
  *  - « 3, 2, 1 puis début » programme trois bips à une seconde d'écart, puis
  *    le début, après avoir annulé ce qui restait ;
  *  - le bouton d'écran allumé demande puis relâche le verrou ;
- *  - l'état du verrou est affiché, refus compris.
+ *  - l'état du verrou est affiché, refus compris ;
+ *  - le type de session audio de l'adresse (`?session=`) s'applique avant
+ *    le premier son, un type inconnu est ignoré.
  *
  * Retiré avec la page, quand l'écran de course arrive (lot 3b).
  */
@@ -78,9 +80,10 @@ vi.mock('../../services/wakeLock', () => ({
 
 // import APRÈS les vi.mock
 import { routes } from '../../routes';
+import { sound } from '../../services/sound';
 
-function renderPage() {
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sons'] })} />);
+function renderPage(path = '/sons') {
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
 }
 
 beforeEach(() => {
@@ -138,5 +141,17 @@ describe('Page de test des sons', () => {
 
     expect(screen.getByText('Refusé (Permission refusée)')).toBeInTheDocument();
     act(() => mocks.notify());
+  });
+
+  it('applique le type de session audio donné dans l’adresse', () => {
+    renderPage('/sons?session=auto');
+
+    expect(sound.setSessionType).toHaveBeenCalledWith('auto');
+  });
+
+  it('ignore un type de session inconnu', () => {
+    renderPage('/sons?session=n-importe-quoi');
+
+    expect(sound.setSessionType).not.toHaveBeenCalled();
   });
 });

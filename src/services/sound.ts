@@ -17,8 +17,13 @@ export type SoundKind = (typeof SOUND_KINDS)[number];
 /** `locked` : jamais débloqué ; `unavailable` : pas de Web Audio. Le reste vient de l'AudioContext. */
 export type SoundState = 'locked' | 'unavailable' | 'running' | 'suspended' | 'interrupted' | 'closed';
 
-/** Types de l'Audio Session API (Safari 17+). « playback » sonne même en mode silencieux. */
-export const AUDIO_SESSION_TYPES = ['playback', 'transient', 'transient-solo', 'ambient', 'auto'] as const;
+/**
+ * Types de l'Audio Session API (Safari 17+). « ambient » par défaut : testé par
+ * Johan sur iPhone le 28/11/2026, les bips passent par-dessus sa musique et
+ * sonnent même en mode silencieux. « playback » restait muet dès qu'une
+ * musique jouait sur l'iPhone.
+ */
+export const AUDIO_SESSION_TYPES = ['ambient', 'auto', 'playback', 'transient', 'transient-solo'] as const;
 export type AudioSessionType = (typeof AUDIO_SESSION_TYPES)[number];
 
 interface AudioSessionLike {
@@ -121,7 +126,7 @@ export function createSoundPlayer(env: SoundEnv = {}): SoundPlayer {
   let master: GainNode | null = null;
   let unavailable = false;
   let volume = 1;
-  let sessionType: AudioSessionType = 'playback';
+  let sessionType: AudioSessionType = 'ambient';
   const voices = new Set<Voice>();
   const listeners = new Set<() => void>();
 
