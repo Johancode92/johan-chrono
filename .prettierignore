@@ -1,0 +1,10 @@
+# Documents rédigés à la main : Prettier ne les reformate pas
+*.md
+.claude/
+
+# Générés
+dist/
+coverage/
+playwright-report/
+test-results/
+package-lock.json

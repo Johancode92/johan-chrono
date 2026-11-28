@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#f7f3ea"/>
+  <g transform="translate(256 256) scale(1) translate(-256 -256)">
+    <rect x="232" y="62" width="48" height="30" rx="6" fill="#1f1d1a"/>
+    <circle cx="256" cy="276" r="168" fill="none" stroke="#ddd5c4" stroke-width="22"/>
+    <path d="M 256 108 A 168 168 0 1 1 88 276" fill="none" stroke="#b3361f" stroke-width="22" stroke-linecap="round"/>
+    <text x="256" y="328" font-family="Georgia" font-size="150" text-anchor="middle" fill="#1f1d1a">JG</text>
+  </g>
+</svg>

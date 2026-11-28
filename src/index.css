@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+
+/*
+ * Thème papier, repris de johan-coaching : encre sur papier, mobile d'abord.
+ * Les couleurs de phase (travail, repos, préparation) viendront avec l'écran
+ * de course (lot 3), chacune doublée de son libellé.
+ */
+@theme {
+  --color-paper: #f7f3ea;
+  --color-paper-raised: #fffdf8;
+  --color-line: #ddd5c4;
+  --color-ink: #1f1d1a;
+  --color-ink-muted: #5e584f;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: ui-serif, 'New York', Georgia, 'Times New Roman', serif;
+
+  /* Cible tactile minimale : 44 px (règle du projet) */
+  --spacing-touch: 2.75rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+  }
+
+  /* 16 px au moins dans les champs : iOS ne zoome pas au focus */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* Zones de sécurité iOS (encoche, barre d'accueil), app installée en plein écran */
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pl-safe {
+    padding-left: env(safe-area-inset-left);
+  }
+  .pr-safe {
+    padding-right: env(safe-area-inset-right);
+  }
+}
