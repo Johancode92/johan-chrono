@@ -22,6 +22,7 @@ import {
   type RunSummary,
   type TimerDefinition,
 } from '../../domain';
+import { loadSettings } from '../../services/settings';
 import { sound as defaultSound, type SoundPlayer } from '../../services/sound';
 import { wakeLock as defaultWakeLock, type ScreenWakeLock } from '../../services/wakeLock';
 import { soundForCue } from './cueSound';
@@ -43,7 +44,12 @@ export interface RunView {
 }
 
 export interface RunControllerEnv {
-  sound?: Pick<SoundPlayer, 'unlock' | 'now' | 'schedule' | 'cancelAll' | 'subscribe' | 'state'>;
+  sound?: Pick<
+    SoundPlayer,
+    'unlock' | 'now' | 'schedule' | 'cancelAll' | 'subscribe' | 'state' | 'setVolume'
+  >;
+  /** Volume des bips (0 à 1), lu à chaque départ ; par défaut, celui des réglages (lot 2). */
+  volume?: () => number;
   wakeLock?: Pick<ScreenWakeLock, 'acquire' | 'release'>;
   now?: () => number;
   requestFrame?: (cb: () => void) => number;
@@ -74,6 +80,7 @@ const isOver = (status: RunState['status']) => status === 'finished' || status =
 export function createRunController(definition: TimerDefinition, env: RunControllerEnv = {}): RunController {
   const player = env.sound ?? defaultSound;
   const lock = env.wakeLock ?? defaultWakeLock;
+  const volume = env.volume ?? (() => loadSettings().beepVolume);
   const now = env.now ?? (() => performance.now());
   const requestFrame = env.requestFrame ?? ((cb) => requestAnimationFrame(cb));
   const cancelFrame = env.cancelFrame ?? ((id) => cancelAnimationFrame(id));
@@ -172,6 +179,7 @@ export function createRunController(definition: TimerDefinition, env: RunControl
   const start = () => {
     // Dans le geste : iOS n'accorde l'écran allumé et l'audio que pendant un tap
     void lock.acquire();
+    player.setVolume(volume());
     command(startRun);
   };
 

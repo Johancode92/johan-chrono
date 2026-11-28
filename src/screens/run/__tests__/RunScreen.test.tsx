@@ -3,7 +3,8 @@
  * ses bips programmés à l'avance et son résumé de fin.
  *
  * Ce que ces tests protègent :
- *  - « Démarrer » débloque l'audio et garde l'écran allumé, dans le geste ;
+ *  - « Démarrer » débloque l'audio, applique le volume des réglages et garde
+ *    l'écran allumé, dans le geste ;
  *  - l'affichage suit l'horloge (phase, libellé, chiffre, tour), jamais un
  *    compteur : une image tardive tombe juste ;
  *  - pause (temps figé, bips annulés), reprise, phase suivante ;
@@ -38,6 +39,7 @@ function setup(definition: TimerDefinition) {
     now: () => now / 1000,
     schedule: vi.fn<(kind: string, at: number) => boolean>(() => true),
     cancelAll: vi.fn<() => void>(),
+    setVolume: vi.fn<(volume: number) => void>(),
     subscribe: (l: () => void) => {
       soundListeners.add(l);
       return () => soundListeners.delete(l);
@@ -50,6 +52,7 @@ function setup(definition: TimerDefinition) {
   const env: RunControllerEnv = {
     sound,
     wakeLock,
+    volume: () => 0.6,
     now: () => now,
     requestFrame: (cb) => frames.push(cb),
     cancelFrame: () => undefined,
@@ -97,6 +100,7 @@ describe('RunScreen', () => {
     await t.user.click(screen.getByRole('button', { name: 'Démarrer' }));
     expect(t.sound.unlock).toHaveBeenCalled();
     expect(t.wakeLock.acquire).toHaveBeenCalled();
+    expect(t.sound.setVolume).toHaveBeenCalledWith(0.6); // volume des réglages
     expect(label()).toBe('PRÉPA');
     expect(clock()).toBe('0:10');
     expect(screen.getByText('Tour 1/8')).toBeInTheDocument();
@@ -170,7 +174,8 @@ describe('RunScreen', () => {
   it('fin naturelle : bip final, résumé « Terminé », écran relâché', async () => {
     const t = setup(tabata);
     await t.user.click(screen.getByRole('button', { name: 'Démarrer' }));
-    for (let now = 0; now < 250_500; now += 250) t.advance(250);
+    t.advance(235_000); // une seule image jusqu’à 5 s de la fin
+    for (let i = 0; i < 20; i++) t.advance(400);
     expect(t.sound.schedule.mock.calls.filter(([kind]) => kind === 'finish')).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Terminé' })).toBeInTheDocument();
     expect(screen.getByText('3:50')).toBeInTheDocument(); // préparation exclue

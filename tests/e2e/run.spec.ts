@@ -3,15 +3,16 @@
  * sous /johan-chrono/.
  *
  * Ce que ce parcours protège :
- *  - un Tabata se lance d'un tap et décompte la préparation ;
+ *  - un Tabata se lance d'un tap depuis « Mes chronos » et décompte la préparation ;
  *  - pause (temps figé) puis reprise ;
  *  - phase suivante : le travail commence ;
- *  - arrêt avec confirmation, puis résumé et retour à l'accueil.
+ *  - arrêt avec confirmation, puis résumé et retour à « Mes chronos ».
  */
 import { expect, test } from '@playwright/test';
 
 test('Tabata : démarrer, pause, phase suivante, arrêter', async ({ page }) => {
-  await page.goto('./#/course/builtin-tabata');
+  await page.goto('./');
+  await page.getByRole('link', { name: /^Tabata 20\/10 × 8/ }).click();
   await page.getByRole('button', { name: 'Démarrer' }).click();
 
   const label = page.getByTestId('phase-label');
@@ -36,5 +37,5 @@ test('Tabata : démarrer, pause, phase suivante, arrêter', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Arrêté' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Retour' }).click();
-  await expect(page.getByRole('heading', { name: 'JG Chrono', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mes chronos', level: 1 })).toBeVisible();
 });

@@ -1,34 +1,119 @@
 /**
- * L'accueil provisoire du lot 0 : la preuve que l'app démarre et que le
- * routage par hash mène à l'accueil.
+ * L'accueil « Mes chronos » (lot 2) : la liste, le lancement d'un tap et le
+ * menu par chrono.
  *
  * Ce que ces tests protègent :
- *  - le titre « JG Chrono » sur l'accueil ;
- *  - une adresse inconnue ramène à l'accueil (GitHub Pages ne connaît que
- *    index.html, tout passe par le hash).
+ *  - première ouverture : les 7 modèles, avec type et durée totale ;
+ *  - un tap mène à la course du chrono (`#/course/:id`) ;
+ *  - menu : modifier mène à l'éditeur, dupliquer ajoute la copie, supprimer
+ *    demande confirmation (Annuler ne supprime rien) ;
+ *  - stockage abîmé : un bandeau le signale ; liste vide : « Remettre les modèles » ;
+ *  - une adresse inconnue ramène à l'accueil (tout passe par le hash).
  *
- * Remplacé par l'écran « Mes chronos » au lot 2.
+ * Bibliothèque réelle sur le localStorage de jsdom (vidé avant chaque test).
  */
-import { render, screen } from '@testing-library/react';
-import { createMemoryRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { routes } from '../../routes';
+import { serializeTimerFile } from '../../domain';
+import { STORAGE_KEYS } from '../../services/storage';
+import { renderApp } from '../../test/renderApp';
 
-function renderAt(path: string) {
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
-}
+const names = () =>
+  within(screen.getByRole('list', { name: 'Chronos' }))
+    .getAllByRole('link')
+    .map((link) => link.querySelector('span')?.textContent);
 
-describe('Accueil', () => {
-  it('affiche le titre « JG Chrono »', () => {
-    renderAt('/');
+describe('Mes chronos', () => {
+  it('première ouverture : les 7 modèles, avec type et durée totale', () => {
+    renderApp();
 
-    expect(screen.getByRole('heading', { name: 'JG Chrono', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Mes chronos', level: 1 })).toBeInTheDocument();
+    expect(names()).toEqual([
+      'Tabata 20/10 × 8',
+      'Boxe 3’ / 1’ × 6',
+      'Boxe 2’ / 1’ × 8',
+      'EMOM 10’',
+      'AMRAP 12’',
+      'For Time plafond 15’',
+      'Intervalles 40/20 × 10',
+    ]);
+    expect(screen.getByRole('link', { name: /Boxe 3’ \/ 1’ × 6/ })).toHaveTextContent('Boxe · 23:10');
+  });
+
+  it('un tap lance le chrono', async () => {
+    const { user, router } = renderApp();
+
+    await user.click(screen.getByRole('link', { name: /EMOM 10’/ }));
+
+    expect(router.state.location.pathname).toBe('/course/builtin-emom-10');
+    expect(await screen.findByRole('heading', { name: 'EMOM 10’' })).toBeInTheDocument();
+  });
+
+  it('supprimer demande confirmation ; Annuler ne supprime rien', async () => {
+    const { user } = renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'Options de AMRAP 12’' }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }));
+    expect(screen.getByRole('dialog', { name: 'Supprimer « AMRAP 12’ » ?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(names()).toContain('AMRAP 12’');
+
+    await user.click(screen.getByRole('button', { name: 'Options de AMRAP 12’' }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }));
+
+    expect(names()).not.toContain('AMRAP 12’');
+    expect(localStorage.getItem(STORAGE_KEYS.timers)).not.toContain('builtin-amrap-12');
+  });
+
+  it('dupliquer place la copie sous l’original', async () => {
+    const { user } = renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'Options de EMOM 10’' }));
+    await user.click(screen.getByRole('button', { name: 'Dupliquer' }));
+
+    expect(names().slice(3, 5)).toEqual(['EMOM 10’', 'EMOM 10’ (copie)']);
+  });
+
+  it('modifier ouvre l’éditeur du chrono', async () => {
+    const { user, router } = renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'Options de Tabata 20/10 × 8' }));
+    await user.click(screen.getByRole('button', { name: 'Modifier' }));
+
+    expect(router.state.location.pathname).toBe('/chrono/builtin-tabata');
+    expect(await screen.findByRole('heading', { name: 'Modifier le chrono' })).toBeInTheDocument();
+  });
+
+  it('« Nouveau chrono » ouvre l’éditeur vide', async () => {
+    const { user } = renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'Nouveau chrono' }));
+
+    expect(await screen.findByRole('heading', { name: 'Nouveau chrono' })).toBeInTheDocument();
+  });
+
+  it('stockage abîmé : l’accueil s’ouvre et le signale', () => {
+    localStorage.setItem(STORAGE_KEYS.timers, '{ abîmé');
+
+    renderApp();
+
+    expect(screen.getByText(/Des données abîmées ont été mises de côté/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remettre les modèles' })).toBeInTheDocument();
+  });
+
+  it('liste vide : « Remettre les modèles » les recrée', async () => {
+    localStorage.setItem(STORAGE_KEYS.timers, serializeTimerFile([]));
+    const { user } = renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'Remettre les modèles' }));
+
+    expect(names()).toHaveLength(7);
   });
 
   it('une adresse inconnue ramène à l’accueil', async () => {
-    renderAt('/nulle-part');
+    renderApp('/nulle-part');
 
-    expect(await screen.findByRole('heading', { name: 'JG Chrono', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Mes chronos', level: 1 })).toBeInTheDocument();
   });
 });

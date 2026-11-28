@@ -2,8 +2,8 @@
  * Les routes de course et la lecture du chrono à lancer.
  *
  * Ce que ces tests protègent :
- *  - `loadTimer(id)` rend le chrono, ou null s'il n'existe pas (interface
- *    reprise par le lot 2 à la fusion) ;
+ *  - `loadTimer(id)` rend le chrono enregistré (bibliothèque du lot 2), ou
+ *    null s'il n'existe pas ;
  *  - `#/course/modele/:index` lance un modèle fourni, un index faux montre
  *    « Chrono introuvable » ;
  *  - le son de chaque signal du moteur, début de préparation muet.
@@ -21,7 +21,7 @@ const renderAt = (path: string) =>
   render(<RouterProvider router={createMemoryRouter(runRoutes, { initialEntries: [path] })} />);
 
 describe('loadTimer', () => {
-  it('rend le chrono de cet identifiant', () => {
+  it('rend le chrono enregistré de cet identifiant (modèles fournis à la première ouverture)', () => {
     expect(loadTimer('builtin-tabata')?.name).toBe('Tabata 20/10 × 8');
   });
 

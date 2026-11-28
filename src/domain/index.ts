@@ -74,6 +74,17 @@ export {
   type ParseTimerFileResult,
 } from './schema';
 
+// Bibliothèque (lot 2) : lecture tolérante du stockage, opérations sur la liste
+export {
+  readLibrary,
+  upsertTimer,
+  removeTimer,
+  duplicateTimer,
+  mergeTimers,
+  restoreBuiltIns,
+  type LibraryRead,
+} from './library';
+
 // Modèles fournis et réglages par défaut
 export { BUILT_IN_TIMERS, createDefinition } from './builtins';
 
