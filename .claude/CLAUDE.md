@@ -19,7 +19,7 @@ Chrono de coaching personnel de Johan, coach sportif (box et cross-training), en
 
 ## Architecture
 
-- `src/domain/` : TypeScript pur, sans React ni API du navigateur, sans `Date.now()` caché (l'heure entre en paramètre). Le moteur des chronos y vit (lot 1). Les tests commencent là.
+- `src/domain/` : TypeScript pur, sans React ni API du navigateur, sans `Date.now()` caché (l'heure entre en paramètre). Le moteur des chronos y vit (lot 1) ; API publique dans `src/domain/index.ts`, seul point d'import pour le reste de l'app. Les tests commencent là.
 - Le temps d'une course vient d'horodatages, jamais d'un compteur incrémenté : pas de dérive, juste au retour de l'arrière-plan.
 - Les chronos de Johan vivent sur l'appareil (stockage local, lu par zod) ; export/import en fichier JSON. Aucune donnée personnelle dans le dépôt, qui est **public**.
 - Hébergement : GitHub Pages, https://johancode92.github.io/johan-chrono/ ; base Vite `/johan-chrono/`, scope, `start_url` et `id` du manifeste alignés (`vite.config.ts`). Méta `noindex`.
