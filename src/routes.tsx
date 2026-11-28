@@ -2,6 +2,7 @@ import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { UpdateBanner } from './components/UpdateBanner';
 import { HomeScreen } from './screens/HomeScreen';
 import { SoundTestScreen } from './screens/SoundTestScreen';
+import { runRoutes } from './screens/run/runRoutes';
 
 function RootLayout() {
   return (
@@ -19,6 +20,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomeScreen /> },
       // Provisoire (lot 3a) : banc d'essai des sons, retiré avec l'écran de course
       { path: 'sons', element: <SoundTestScreen /> },
+      ...runRoutes,
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

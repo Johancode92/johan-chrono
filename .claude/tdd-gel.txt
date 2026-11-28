@@ -6,3 +6,4 @@ d417ce99b3cfda5cb1b73bbe97fb1eaf17aa625e2bd434dfadb70e7d93cca12b  src/domain/__t
 deff311b3e886b67055d992996286082aa264becec3387e3521c3ec04c18f5fc  src/domain/__tests__/run.test.ts
 4670c230937b390e8e015296d35e0f8c75fd3ca8a62d34b67c28646caf1ccb58  src/domain/__tests__/schema.test.ts
 0b1c4de6610a7f598cee2feabcfef397fe1ee7d02ed92be95eb25ebca65d2637  src/domain/__tests__/stateAt.test.ts
+a9f73f1170b8da6678ae3d5a0da70ba0e53a2feb53f235b29e92ac9caa7495ea  src/domain/__tests__/cueSchedule.test.ts
