@@ -49,6 +49,18 @@ export {
 // Signaux sonores entre deux images
 export { cuesBetween, MAX_CUE_LATENESS_MS } from './cues';
 
+// Bips programmés à l'avance sur l'horloge audio (écran de course)
+/** `scheduleCues` à chaque image, `resetCueSchedule` après une commande ou un retour au premier plan. */
+export {
+  CUE_HORIZON_MS,
+  createCueSchedule,
+  resetCueSchedule,
+  scheduleCues,
+  type CueSchedule,
+  type CueStep,
+  type ScheduledCue,
+} from './cueSchedule';
+
 // Résumé de fin
 export { summarize } from './summary';
 

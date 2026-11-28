@@ -2,8 +2,7 @@
 
 /*
  * Thème papier, repris de johan-coaching : encre sur papier, mobile d'abord.
- * Les couleurs de phase (travail, repos, préparation) viendront avec l'écran
- * de course (lot 3), chacune doublée de son libellé.
+ * L'écran de course prend la couleur de sa phase, doublée de son libellé.
  */
 @theme {
   --color-paper: #f7f3ea;
@@ -17,6 +16,15 @@
 
   /* Cible tactile minimale : 44 px (règle du projet) */
   --spacing-touch: 2.75rem;
+  /* Écran de course : 56 px au moins, pour des gants ou des mains moites */
+  --spacing-touch-run: 4.5rem;
+
+  /* Une couleur par phase (texte blanc, lisible à deux mètres), doublée de son libellé */
+  --color-phase-prep: #b45309;
+  --color-phase-work: #15803d;
+  --color-phase-rest: #1d4ed8;
+  --color-phase-set-rest: #6d28d9;
+  --color-phase-cooldown: #0f766e;
 }
 
 @layer base {
@@ -63,5 +71,10 @@
   }
   .pr-safe {
     padding-right: env(safe-area-inset-right);
+  }
+  /* Écran de course plein écran : marge minimale, élargie par les zones de sécurité */
+  .p-safe-run {
+    padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+      max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
 }
