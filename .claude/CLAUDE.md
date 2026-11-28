@@ -51,7 +51,7 @@ Chrono de coaching personnel de Johan, coach sportif (box et cross-training), en
 
 ## Actions qui demandent l'accord de Johan
 
-- Chaque commit et chaque push (un push sur `main` déploie en production).
+- Chaque push (un push sur `main` déploie en production) : demandé une fois la session finie. Les commits se font sans demander (Johan, 28/11/2026) ; une branche de worktree n’est jamais poussée, la session mère la fusionne.
 - Toute nouvelle librairie.
 - Toute modification de `.claude/PLAN.md`, du workflow de déploiement ou des réglages du dépôt GitHub.
 - Tout dégel d'un test.
