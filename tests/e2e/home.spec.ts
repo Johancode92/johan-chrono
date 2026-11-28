@@ -14,7 +14,7 @@ import { expect, test } from '@playwright/test';
 test('l’accueil s’affiche sous /johan-chrono/', async ({ page }) => {
   await page.goto('./');
 
-  await expect(page.getByRole('heading', { name: 'JG Chrono', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mes chronos', level: 1 })).toBeVisible();
   await expect(page).toHaveTitle('JG Chrono');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
 });

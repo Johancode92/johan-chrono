@@ -18,3 +18,4 @@ interne. Tests-spec gelés le 28/11/2026 dans `__tests__/` (8 fichiers).
 | `schema.ts` | schémas zod, fichier versionné |
 | `builtins.ts` | 7 modèles fournis, `createDefinition` |
 | `format.ts` | `formatClock` |
+| `library.ts` | bibliothèque (lot 2) : `readLibrary` tolérant, `upsertTimer`, `removeTimer`, `duplicateTimer`, `mergeTimers`, `restoreBuiltIns` |
