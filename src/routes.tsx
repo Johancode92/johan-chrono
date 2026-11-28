@@ -1,6 +1,7 @@
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { UpdateBanner } from './components/UpdateBanner';
 import { HomeScreen } from './screens/HomeScreen';
+import { libraryRoutes } from './screens/libraryRoutes';
 
 function RootLayout() {
   return (
@@ -16,6 +17,7 @@ export const routes: RouteObject[] = [
     element: <RootLayout />,
     children: [
       { index: true, element: <HomeScreen /> },
+      ...libraryRoutes,
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

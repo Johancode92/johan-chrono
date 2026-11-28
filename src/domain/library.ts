@@ -32,7 +32,8 @@ export function readLibrary(raw: string | null): LibraryRead {
   }
   const { version, timers } = data as { version?: unknown; timers?: unknown };
   if (version !== TIMER_FILE_VERSION) return { status: 'unreadable', error: 'Version de fichier inconnue.' };
-  if (!Array.isArray(timers)) return { status: 'unreadable', error: 'Données illisibles : pas de liste de chronos.' };
+  if (!Array.isArray(timers))
+    return { status: 'unreadable', error: 'Données illisibles : pas de liste de chronos.' };
 
   const kept: TimerDefinition[] = [];
   const rejected: unknown[] = [];
@@ -61,7 +62,11 @@ export function removeTimer(timers: readonly TimerDefinition[], id: string): Tim
 }
 
 /** Copie placée sous l'original, « Nom (copie) » tenant en 60 caractères. */
-export function duplicateTimer(timers: readonly TimerDefinition[], id: string, newId: string): TimerDefinition[] {
+export function duplicateTimer(
+  timers: readonly TimerDefinition[],
+  id: string,
+  newId: string,
+): TimerDefinition[] {
   const index = timers.findIndex((t) => t.id === id);
   const original = timers[index];
   if (!original) return [...timers];
