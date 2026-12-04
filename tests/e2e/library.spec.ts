@@ -6,7 +6,7 @@
  * Ce que ce parcours protège :
  *  - les 7 modèles à la première ouverture ;
  *  - l'éditeur enregistre, et la liste montre type et durée totale ;
- *  - une modification est gardée après rechargement ;
+ *  - un tap ouvre les réglages ; une modification est gardée après rechargement ;
  *  - la suppression passe par une confirmation.
  */
 import { expect, test } from '@playwright/test';
@@ -28,8 +28,7 @@ test('créer, modifier puis supprimer un chrono', async ({ page }) => {
   await expect(mine).toContainText('Boxe · 19:10');
 
   // Modifier, puis recharger
-  await page.getByRole('button', { name: 'Options de Boxe du mardi' }).click();
-  await page.getByRole('button', { name: 'Modifier' }).click();
+  await mine.click();
   await page.getByRole('combobox', { name: 'Round, minutes' }).selectOption('2');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await page.reload();

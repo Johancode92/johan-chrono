@@ -1,13 +1,17 @@
-import { Copy, Ellipsis, Pencil, Plus, Settings, Trash, TriangleAlert } from 'lucide-react';
+import { Copy, Ellipsis, Play, Plus, Settings, Trash, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ActionButton, Dialog } from '../components/Dialog';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { TimerDefinition } from '../domain';
 import { useLibrary } from '../services/useLibrary';
+import { launchFromGesture } from './run/autostart';
 import { totalLabel, TYPE_LABELS } from './timerLabels';
 
-/** Accueil « Mes chronos » : un tap lance le chrono, le menu « ⋯ » le modifie, le duplique ou le supprime. */
+/**
+ * Accueil « Mes chronos » : un tap ouvre les réglages du chrono (« Démarrer »
+ * en bas), le menu « ⋯ » le lance tout de suite, le duplique ou le supprime.
+ */
 export function HomeScreen() {
   const [{ timers, quarantine, error }, store] = useLibrary();
   const navigate = useNavigate();
@@ -55,7 +59,7 @@ export function HomeScreen() {
             {timers.map((timer) => (
               <li key={timer.id} className="flex items-stretch rounded-xl border border-line bg-paper-raised">
                 <Link
-                  to={`/course/${encodeURIComponent(timer.id)}`}
+                  to={`/chrono/${encodeURIComponent(timer.id)}`}
                   className="flex min-h-16 flex-1 flex-col justify-center px-4 py-3"
                 >
                   <span className="text-lg leading-tight font-medium">{timer.name}</span>
@@ -88,9 +92,16 @@ export function HomeScreen() {
 
       {menuFor && (
         <Dialog title={menuFor.name} onClose={() => setMenuFor(null)}>
-          <ActionButton onClick={() => navigate(`/chrono/${encodeURIComponent(menuFor.id)}`)}>
-            <Pencil aria-hidden="true" className="size-5" />
-            Modifier
+          <ActionButton
+            tone="primary"
+            onClick={() => {
+              // Dans le geste : audio et écran allumé, puis la course part seule
+              launchFromGesture(menuFor.id);
+              navigate(`/course/${encodeURIComponent(menuFor.id)}`);
+            }}
+          >
+            <Play aria-hidden="true" className="size-5" />
+            Démarrer
           </ActionButton>
           <ActionButton
             onClick={() => {

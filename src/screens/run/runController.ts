@@ -61,7 +61,11 @@ export interface RunController {
   readonly phases: readonly Phase[];
   getView(): RunView;
   subscribe(listener: () => void): () => void;
-  start(): void;
+  /**
+   * Départ, dans le geste de Johan. `freshAudio` (par défaut) : un contexte
+   * audio neuf ; `false` quand l'éditeur l'a déjà créé dans son propre geste.
+   */
+  start(options?: { freshAudio?: boolean }): void;
   pause(): void;
   resume(): void;
   next(): void;
@@ -176,10 +180,14 @@ export function createRunController(definition: TimerDefinition, env: RunControl
     if (audioState === 'running' && previous !== 'running') resync();
   };
 
-  const start = () => {
+  const start = ({ freshAudio = true }: { freshAudio?: boolean } = {}) => {
+    if (disposed) return;
     // Dans le geste : iOS n'accorde l'écran allumé et l'audio que pendant un tap
     void lock.acquire();
     player.setVolume(volume());
+    // Contexte neuf à chaque départ : après un verrouillage de l'iPhone entre
+    // deux chronos, l'ancien pouvait rester muet sans le dire (04/12/2026)
+    if (freshAudio) void player.unlock({ fresh: true });
     command(startRun);
   };
 
@@ -216,7 +224,11 @@ export function createRunController(definition: TimerDefinition, env: RunControl
       disposed = false;
       doc.addEventListener('visibilitychange', onVisibilityChange);
       const unsubscribeSound = player.subscribe(onSoundChange);
-      if (run.status === 'running' || run.status === 'paused') resync();
+      if (run.status === 'running' || run.status === 'paused') {
+        // Écran rebranché en pleine course : il doit rester allumé
+        void lock.acquire();
+        resync();
+      }
       return () => {
         // Sortie de l'écran : silence, boucle arrêtée, écran relâché
         disposed = true;

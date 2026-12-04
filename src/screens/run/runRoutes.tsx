@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { Link, useParams } from 'react-router';
 import { BUILT_IN_TIMERS, type TimerDefinition } from '../../domain';
+import { useLibraryStore } from '../../services/useLibrary';
 import { loadBuiltInTimer, loadTimer } from './loadTimer';
 import { RunScreen } from './RunScreen';
 
@@ -19,7 +20,9 @@ export const runRoutes: RouteObject[] = [
 
 function StoredRun() {
   const { id = '' } = useParams();
-  return <RunOrMissing key={id} definition={loadTimer(id)} />;
+  // La même bibliothèque que l'éditeur : un chrono qu'il vient d'enregistrer est là
+  const store = useLibraryStore();
+  return <RunOrMissing key={id} definition={loadTimer(id, store)} />;
 }
 
 function BuiltInRun() {

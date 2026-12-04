@@ -4,6 +4,9 @@
  * Usage par l'écran de course :
  *  - `unlock()` dans chaque geste de Johan (« Démarrer », « Reprendre »...) :
  *    iOS n'ouvre l'audio que pendant un tap, et le refaire ne coûte rien ;
+ *  - `unlock({ fresh: true })` au départ d'une course : un contexte neuf, créé
+ *    dans le geste. Sur iPhone, après un verrouillage entre deux chronos,
+ *    l'ancien contexte pouvait rester muet sans le dire (04/12/2026) ;
  *  - `schedule(kind, at)` programme un bip à l'avance sur l'horloge audio
  *    (`now()` + délai en secondes) : il tombe pile même si l'écran rame ;
  *  - `cancelAll()` à la pause et au saut de phase, puis on reprogramme ;
@@ -42,7 +45,8 @@ export interface SoundPlayer {
   readonly volume: number;
   /** Type de session audio en cours, `null` si l'API n'existe pas. */
   readonly sessionType: string | null;
-  unlock(): Promise<boolean>;
+  /** `fresh` : remplace le contexte par un neuf (départ d'une course). */
+  unlock(options?: { fresh?: boolean }): Promise<boolean>;
   now(): number;
   schedule(kind: SoundKind, atAudioTime: number): boolean;
   play(kind: SoundKind): boolean;
@@ -125,6 +129,7 @@ export function createSoundPlayer(env: SoundEnv = {}): SoundPlayer {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let unavailable = false;
+  let watchingVisibility = false;
   let volume = 1;
   let sessionType: AudioSessionType = 'ambient';
   const voices = new Set<Voice>();
@@ -138,7 +143,8 @@ export function createSoundPlayer(env: SoundEnv = {}): SoundPlayer {
 
   const applySessionType = () => {
     const session = audioSession();
-    if (session) session.type = sessionType;
+    // Réécrire la même valeur à chaque tap ne sert à rien : on ne touche qu'en cas de changement
+    if (session && session.type !== sessionType) session.type = sessionType;
   };
 
   const resume = () => {
@@ -149,6 +155,16 @@ export function createSoundPlayer(env: SoundEnv = {}): SoundPlayer {
 
   const onVisibilityChange = () => {
     if (doc().visibilityState === 'visible') resume();
+  };
+
+  /** Coupe et ferme le contexte en cours ; le prochain déblocage en crée un neuf. */
+  const closeContext = () => {
+    player.cancelAll();
+    if (!ctx) return;
+    ctx.removeEventListener('statechange', notify);
+    ctx.close().catch(() => undefined);
+    ctx = null;
+    master = null;
   };
 
   const player: SoundPlayer = {
@@ -164,9 +180,10 @@ export function createSoundPlayer(env: SoundEnv = {}): SoundPlayer {
       return audioSession()?.type ?? null;
     },
 
-    unlock() {
+    unlock({ fresh = false } = {}) {
       // Tout se fait ici avant le premier await : iOS exige que ce soit dans le geste.
       applySessionType();
+      if (fresh) closeContext();
       if (!ctx && !unavailable) {
         ctx = createContext();
         if (!ctx) {
@@ -178,7 +195,10 @@ export function createSoundPlayer(env: SoundEnv = {}): SoundPlayer {
         master.gain.setValueAtTime(volume, ctx.currentTime);
         master.connect(ctx.destination);
         ctx.addEventListener('statechange', notify);
-        doc().addEventListener('visibilitychange', onVisibilityChange);
+        if (!watchingVisibility) {
+          doc().addEventListener('visibilitychange', onVisibilityChange);
+          watchingVisibility = true;
+        }
         notify();
       }
       const c = ctx;
@@ -272,12 +292,9 @@ export function createSoundPlayer(env: SoundEnv = {}): SoundPlayer {
     },
 
     dispose() {
-      player.cancelAll();
+      closeContext();
       doc().removeEventListener('visibilitychange', onVisibilityChange);
-      if (ctx) {
-        ctx.removeEventListener('statechange', notify);
-        ctx.close().catch(() => undefined);
-      }
+      watchingVisibility = false;
       listeners.clear();
     },
   };

@@ -14,7 +14,10 @@
  *  - l'annulation coupe tous les bips encore à venir (pause, saut de phase) ;
  *  - le volume (borné entre 0 et 1) s'applique avant et après le déblocage ;
  *  - le contexte se reprend au retour au premier plan, y compris depuis l'état
- *    « interrupted » de Safari.
+ *    « interrupted » de Safari ;
+ *  - un déblocage « neuf » (départ d'une course) remplace le contexte par un
+ *    contexte créé dans le geste : sur iPhone, après un verrouillage entre deux
+ *    chronos, l'ancien pouvait rester muet (bug du 04/12/2026).
  *
  * Import du vrai module ; seul le navigateur (AudioContext) est simulé.
  */
@@ -356,6 +359,85 @@ describe('retour au premier plan', () => {
     ctx().setState('suspended');
 
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('déblocage neuf (départ d’une course)', () => {
+  it('remplace le contexte par un neuf, créé dans le geste, et ferme l’ancien', async () => {
+    const { player } = setup();
+    await player.unlock();
+    const old = ctx();
+    old.setState('interrupted'); // iPhone verrouillé entre deux chronos
+
+    const unlocked = player.unlock({ fresh: true });
+
+    expect(FakeAudioContext.instances).toHaveLength(2);
+    const fresh = FakeAudioContext.instances[1]!;
+    // Dans le geste : reprise et son silencieux sur le nouveau contexte
+    expect(fresh.resume).toHaveBeenCalledTimes(1);
+    expect(fresh.bufferSources).toHaveLength(1);
+    expect(old.close).toHaveBeenCalled();
+    await expect(unlocked).resolves.toBe(true);
+    expect(player.state).toBe('running');
+  });
+
+  it('les bips partent sur le nouveau contexte, au volume réglé', async () => {
+    const { player } = setup();
+    await player.unlock();
+    player.setVolume(0.4);
+
+    await player.unlock({ fresh: true });
+    player.schedule('countdown', 1);
+
+    const fresh = FakeAudioContext.instances[1]!;
+    expect(fresh.beepOscillators()).toHaveLength(1);
+    expect(FakeAudioContext.instances[0]!.beepOscillators()).toHaveLength(0);
+    expect(fresh.gains[0]?.gain.value).toBe(0.4);
+  });
+
+  it('les bips encore programmés sur l’ancien contexte sont coupés', async () => {
+    const { player } = setup();
+    await player.unlock();
+    player.schedule('finish', 5);
+    const [first] = ctx().beepOscillators();
+
+    await player.unlock({ fresh: true });
+
+    expect(first?.cancelled).toBe(true);
+  });
+
+  it('l’ancien contexte ne prévient plus les abonnés ; le nouveau, si', async () => {
+    const { player } = setup();
+    await player.unlock();
+    const old = ctx();
+    await player.unlock({ fresh: true });
+    const listener = vi.fn<() => void>();
+    player.subscribe(listener);
+
+    old.setState('running');
+    expect(listener).not.toHaveBeenCalled();
+    FakeAudioContext.instances[1]!.setState('suspended');
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it('le retour au premier plan reprend le nouveau contexte, une seule fois', async () => {
+    const { player } = setup();
+    await player.unlock();
+    await player.unlock({ fresh: true });
+    const fresh = FakeAudioContext.instances[1]!;
+    fresh.setState('suspended');
+    fresh.resume.mockClear();
+
+    setVisibility('visible');
+
+    expect(fresh.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('sans contexte existant, se comporte comme un premier déblocage', async () => {
+    const { player } = setup();
+
+    await expect(player.unlock({ fresh: true })).resolves.toBe(true);
+    expect(FakeAudioContext.instances).toHaveLength(1);
   });
 });
 

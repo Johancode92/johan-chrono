@@ -9,6 +9,9 @@
  *    problème est dit en clair ;
  *  - enregistrer un nouveau chrono l'ajoute en bas de la liste ; modifier un
  *    chrono le remplace à sa place ;
+ *  - le nombre de tours dans le nom (« × 6 ») suit le réglage ;
+ *  - « Démarrer » enregistre les réglages et lance la course tout de suite,
+ *    sans second « Démarrer » ; un chrono invalide ne démarre pas ;
  *  - For Time sans plafond : « sans fin » ;
  *  - chrono inconnu : message, pas de plantage.
  *
@@ -16,10 +19,12 @@
  */
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { STORAGE_KEYS } from '../../services/storage';
 import { renderApp } from '../../test/renderApp';
 
 const total = () => screen.getByText(/Durée totale/);
 const save = () => screen.getByRole('button', { name: 'Enregistrer' });
+const start = () => screen.getByRole('button', { name: 'Démarrer' });
 
 describe('Éditeur', () => {
   it('nouveau chrono : intervalles par défaut, durée totale affichée', () => {
@@ -103,7 +108,62 @@ describe('Éditeur', () => {
     await user.click(save());
 
     const links = within(await screen.findByRole('list', { name: 'Chronos' })).getAllByRole('link');
-    expect(links[0]).toHaveTextContent('Tabata 20/10 × 8Intervalles · 3:30');
+    expect(links[0]).toHaveTextContent('Tabata 20/10 × 7Intervalles · 3:30');
+  });
+
+  it('le nombre de tours du nom suit le réglage', async () => {
+    const { user } = renderApp('/chrono/builtin-boxe-3-1');
+    const name = screen.getByRole('textbox', { name: 'Nom' });
+
+    await user.click(screen.getByRole('button', { name: 'Rounds, moins' }));
+    await user.click(screen.getByRole('button', { name: 'Rounds, moins' }));
+    expect(name).toHaveValue('Boxe 3’ / 1’ × 4');
+
+    await user.clear(name);
+    await user.type(name, 'Box 3 min 1 min x4');
+    await user.click(screen.getByRole('button', { name: 'Rounds, plus' }));
+    expect(name).toHaveValue('Box 3 min 1 min x5');
+  });
+
+  it('EMOM : le nombre d’intervalles suit aussi', async () => {
+    const { user } = renderApp('/chrono/nouveau');
+    await user.click(screen.getByRole('button', { name: 'EMOM' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Nom' }));
+    await user.type(screen.getByRole('textbox', { name: 'Nom' }), 'EMOM x10');
+
+    await user.click(screen.getByRole('button', { name: 'Intervalles, plus' }));
+
+    expect(screen.getByRole('textbox', { name: 'Nom' })).toHaveValue('EMOM x11');
+  });
+
+  it('« Démarrer » enregistre les réglages et lance la course aussitôt', async () => {
+    const { user, router } = renderApp('/chrono/builtin-tabata');
+
+    await user.click(screen.getByRole('button', { name: 'Tours, moins' }));
+    await user.click(start());
+
+    expect(router.state.location.pathname).toBe('/course/builtin-tabata');
+    expect(await screen.findByTestId('phase-label')).toHaveTextContent('PRÉPA');
+    expect(screen.getByText('Tour 1/7')).toBeInTheDocument();
+    expect(localStorage.getItem(STORAGE_KEYS.timers)).toContain('Tabata 20/10 × 7');
+  });
+
+  it('« Démarrer » marche aussi pour un nouveau chrono, enregistré au passage', async () => {
+    const { user, router } = renderApp('/chrono/nouveau');
+
+    await user.click(start());
+
+    expect(router.state.location.pathname).toMatch(/^\/course\//);
+    expect(await screen.findByTestId('phase-label')).toHaveTextContent('PRÉPA');
+    expect(localStorage.getItem(STORAGE_KEYS.timers)).toMatch(/"name": "Intervalles"/);
+  });
+
+  it('chrono invalide : « Démarrer » est grisé', async () => {
+    const { user } = renderApp('/chrono/nouveau');
+
+    await user.clear(screen.getByRole('textbox', { name: 'Nom' }));
+
+    expect(start()).toBeDisabled();
   });
 
   it('For Time sans plafond : « sans fin »', async () => {

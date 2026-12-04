@@ -3,7 +3,8 @@
  * sous /johan-chrono/.
  *
  * Ce que ce parcours protège :
- *  - un Tabata se lance d'un tap depuis « Mes chronos » et décompte la préparation ;
+ *  - un tap sur le Tabata ouvre ses réglages ; « Démarrer » en bas lance la
+ *    course aussitôt, qui décompte la préparation ;
  *  - pause (temps figé) puis reprise ;
  *  - phase suivante : le travail commence ;
  *  - arrêt avec confirmation, puis résumé et retour à « Mes chronos ».
@@ -13,6 +14,7 @@ import { expect, test } from '@playwright/test';
 test('Tabata : démarrer, pause, phase suivante, arrêter', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('link', { name: /^Tabata 20\/10 × 8/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Nom' })).toHaveValue('Tabata 20/10 × 8');
   await page.getByRole('button', { name: 'Démarrer' }).click();
 
   const label = page.getByTestId('phase-label');

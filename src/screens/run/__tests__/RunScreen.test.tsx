@@ -3,8 +3,11 @@
  * ses bips programmés à l'avance et son résumé de fin.
  *
  * Ce que ces tests protègent :
- *  - « Démarrer » débloque l'audio, applique le volume des réglages et garde
- *    l'écran allumé, dans le geste ;
+ *  - « Démarrer » débloque l'audio sur un contexte neuf, applique le volume des
+ *    réglages et garde l'écran allumé, dans le geste ; « Recommencer » aussi
+ *    (sur iPhone, l'ancien contexte pouvait rester muet après un verrouillage) ;
+ *  - lancement demandé par l'éditeur : la course part toute seule, sans
+ *    recréer l'audio (déjà fait dans le geste de l'éditeur) ;
  *  - l'affichage suit l'horloge (phase, libellé, chiffre, tour), jamais un
  *    compteur : une image tardive tombe juste ;
  *  - pause (temps figé, bips annulés), reprise, phase suivante ;
@@ -22,6 +25,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_TIMERS, type TimerDefinition } from '../../../domain';
+import { requestAutostart, takeAutostart } from '../autostart';
 import type { RunControllerEnv } from '../runController';
 import { RunScreen } from '../RunScreen';
 
@@ -34,7 +38,7 @@ function setup(definition: TimerDefinition) {
   const soundListeners = new Set<() => void>();
   const sound = {
     state: 'running' as const,
-    unlock: vi.fn<() => Promise<boolean>>(() => Promise.resolve(true)),
+    unlock: vi.fn<(options?: { fresh?: boolean }) => Promise<boolean>>(() => Promise.resolve(true)),
     /** Horloge audio (s) alignée sur l'horloge du test. */
     now: () => now / 1000,
     schedule: vi.fn<(kind: string, at: number) => boolean>(() => true),
@@ -98,12 +102,36 @@ describe('RunScreen', () => {
   it('« Démarrer » débloque l’audio, garde l’écran allumé et lance la préparation', async () => {
     const t = setup(tabata);
     await t.user.click(screen.getByRole('button', { name: 'Démarrer' }));
-    expect(t.sound.unlock).toHaveBeenCalled();
+    expect(t.sound.unlock).toHaveBeenCalledWith({ fresh: true });
     expect(t.wakeLock.acquire).toHaveBeenCalled();
     expect(t.sound.setVolume).toHaveBeenCalledWith(0.6); // volume des réglages
     expect(label()).toBe('PRÉPA');
     expect(clock()).toBe('0:10');
     expect(screen.getByText('Tour 1/8')).toBeInTheDocument();
+  });
+
+  it('lancement demandé par l’éditeur : la course part seule, sans recréer l’audio', () => {
+    requestAutostart(tabata.id);
+    const t = setup(tabata);
+    expect(label()).toBe('PRÉPA');
+    expect(t.wakeLock.acquire).toHaveBeenCalled();
+    expect(t.sound.setVolume).toHaveBeenCalledWith(0.6);
+    expect(t.sound.unlock).toHaveBeenCalled();
+    expect(t.sound.unlock.mock.calls.some(([options]) => options?.fresh)).toBe(false);
+  });
+
+  it('la demande ne sert qu’une fois : l’écran suivant attend « Démarrer »', () => {
+    requestAutostart(tabata.id);
+    setup(tabata).view.unmount();
+    setup(tabata);
+    expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+  });
+
+  it('une demande pour un autre chrono ne lance pas celui-ci', () => {
+    requestAutostart(amrap.id);
+    setup(tabata);
+    expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+    expect(takeAutostart(amrap.id)).toBe(true); // toujours en attente (et retirée pour la suite)
   });
 
   it('l’affichage suit l’horloge, même avec une image tardive', async () => {
@@ -143,6 +171,8 @@ describe('RunScreen', () => {
     t.advance(2_000);
     expect(clock()).toBe('0:05');
     expect(screen.queryByText('EN PAUSE')).not.toBeInTheDocument();
+    // Pause et reprise gardent le même contexte audio : seul le départ en recrée un
+    expect(t.sound.unlock.mock.calls.filter(([options]) => options?.fresh)).toHaveLength(1);
   });
 
   it('phase suivante : le travail commence, avec son « go » tout de suite', async () => {
@@ -187,7 +217,9 @@ describe('RunScreen', () => {
     await t.user.click(screen.getByRole('button', { name: 'Démarrer' }));
     await t.user.click(screen.getByRole('button', { name: 'Arrêter' }));
     await t.user.click(screen.getByRole('button', { name: 'Oui, arrêter' }));
+    t.sound.unlock.mockClear();
     await t.user.click(screen.getByRole('button', { name: 'Recommencer' }));
+    expect(t.sound.unlock).toHaveBeenCalledWith({ fresh: true });
     expect(label()).toBe('PRÉPA');
     expect(clock()).toBe('0:10');
     expect(t.wakeLock.acquire).toHaveBeenCalledTimes(2);

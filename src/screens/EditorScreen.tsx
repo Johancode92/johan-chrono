@@ -1,3 +1,4 @@
+import { Play } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { z } from 'zod';
@@ -6,7 +7,8 @@ import { CounterField, DurationField } from '../components/Fields';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { createDefinition, timerDefinitionSchema, type TimerDefinition, type TimerType } from '../domain';
 import { useLibrary } from '../services/useLibrary';
-import { TIMER_TYPES, totalLabel, TYPE_LABELS } from './timerLabels';
+import { launchFromGesture } from './run/autostart';
+import { countOf, renameCount, TIMER_TYPES, totalLabel, TYPE_LABELS } from './timerLabels';
 
 const FIELD_LABELS: Record<string, string> = {
   prepSeconds: 'Préparation',
@@ -34,7 +36,11 @@ function describeIssue(issue: z.core.$ZodIssue): string {
   return `${label} : valeur invalide.`;
 }
 
-/** Éditeur : `#/chrono/nouveau` (création) ou `#/chrono/:id` (modification). */
+/**
+ * Éditeur : `#/chrono/nouveau` (création) ou `#/chrono/:id` (modification,
+ * ouvert d'un tap depuis « Mes chronos »). En bas, « Démarrer » enregistre et
+ * lance la course : Johan ajuste ses réglages puis part.
+ */
 export function EditorScreen() {
   const { id } = useParams();
   const [, store] = useLibrary();
@@ -70,7 +76,13 @@ function Editor({ initial, isNew }: { initial: TimerDefinition; isNew: boolean }
   const [saveFailed, setSaveFailed] = useState(false);
 
   const update = (patch: Record<string, number | string | null>) =>
-    setDraft((d) => ({ ...d, ...patch }) as TimerDefinition);
+    setDraft((d) => {
+      const next = { ...d, ...patch } as TimerDefinition;
+      // Le « × 6 » du nom suit le nombre de tours
+      const [from, to] = [countOf(d), countOf(next)];
+      if (from !== null && to !== null && from !== to) next.name = renameCount(next.name, from, to);
+      return next;
+    });
 
   const changeType = (type: TimerType) => {
     if (type === draft.type) return;
@@ -85,6 +97,17 @@ function Editor({ initial, isNew }: { initial: TimerDefinition; isNew: boolean }
     if (!parsed.success) return;
     if (store.save(parsed.data)) navigate('/');
     else setSaveFailed(true);
+  };
+
+  /** Enregistre puis lance la course, dans le geste (audio et écran allumé sur iOS). */
+  const start = () => {
+    if (!parsed.success) return;
+    if (!store.save(parsed.data)) {
+      setSaveFailed(true);
+      return;
+    }
+    launchFromGesture(parsed.data.id);
+    navigate(`/course/${encodeURIComponent(parsed.data.id)}`);
   };
 
   return (
@@ -157,9 +180,15 @@ function Editor({ initial, isNew }: { initial: TimerDefinition; isNew: boolean }
               {error}
             </p>
           )}
-          <ActionButton tone="primary" disabled={!!problem} onClick={save}>
-            Enregistrer
-          </ActionButton>
+          <div className="grid grid-cols-[2fr_3fr] gap-2">
+            <ActionButton disabled={!!problem} onClick={save}>
+              Enregistrer
+            </ActionButton>
+            <ActionButton tone="primary" disabled={!!problem} onClick={start} className="text-lg font-bold">
+              <Play aria-hidden="true" className="size-5" />
+              Démarrer
+            </ActionButton>
+          </div>
         </div>
       </div>
     </div>

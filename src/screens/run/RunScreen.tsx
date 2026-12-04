@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { formatClock, totalDurationMs, type Phase, type PhaseKind, type TimerDefinition } from '../../domain';
 import { wakeLock } from '../../services/wakeLock';
+import { takeAutostart } from './autostart';
 import { createRunController, type RunController, type RunControllerEnv } from './runController';
 import { RunSummaryView } from './RunSummaryView';
 
@@ -30,7 +31,12 @@ interface RunScreenProps {
 
 export function RunScreen({ definition, env }: RunScreenProps) {
   const controller = useMemo(() => createRunController(definition, env), [definition, env]);
-  useEffect(() => controller.connect(), [controller]);
+  useEffect(() => {
+    const disconnect = controller.connect();
+    // Lancé depuis l'éditeur : l'audio est déjà débloqué dans son geste, on ne le recrée pas
+    if (takeAutostart(definition.id)) controller.start({ freshAudio: false });
+    return disconnect;
+  }, [controller, definition.id]);
   const view = useSyncExternalStore(controller.subscribe, controller.getView);
   const navigate = useNavigate();
   const back = () => void navigate('/');
@@ -66,7 +72,7 @@ function ReadyView({ definition, controller }: { definition: TimerDefinition; co
       <div className="flex flex-1 items-center">
         <button
           type="button"
-          onClick={controller.start}
+          onClick={() => controller.start()}
           className="min-h-40 w-full rounded-3xl bg-ink text-4xl font-bold text-paper active:opacity-80"
         >
           Démarrer
