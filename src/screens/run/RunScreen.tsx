@@ -1,7 +1,8 @@
-import { Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Pause, Play, SkipBack, SkipForward, Square, VolumeX } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { formatClock, totalDurationMs, type Phase, type PhaseKind, type TimerDefinition } from '../../domain';
+import { useLibraryStore } from '../../services/useLibrary';
 import { wakeLock } from '../../services/wakeLock';
 import { takeAutostart } from './autostart';
 import { createRunController, type RunController, type RunControllerEnv } from './runController';
@@ -39,21 +40,35 @@ export function RunScreen({ definition, env }: RunScreenProps) {
   }, [controller, definition.id]);
   const view = useSyncExternalStore(controller.subscribe, controller.getView);
   const navigate = useNavigate();
+  const store = useLibraryStore();
   const back = () => void navigate('/');
+  /** Le chrono couru : celui reçu, ou réglé depuis le résumé (autre nombre de tours). */
+  const [current, setCurrent] = useState(definition);
+
+  const restart = useCallback(
+    (next: TimerDefinition) => {
+      if (next === current) return controller.restart();
+      // Comme « Démarrer » dans l'éditeur : le réglage est gardé pour la prochaine fois
+      if (store.find(next.id)) store.save(next);
+      setCurrent(next);
+      controller.restart(next);
+    },
+    [controller, current, store],
+  );
 
   if (view.summary) {
     return (
       <RunSummaryView
-        definition={definition}
+        definition={current}
         phases={controller.phases}
         summary={view.summary}
-        onRestart={controller.restart}
+        onRestart={restart}
         onBack={back}
       />
     );
   }
-  if (view.run.status === 'ready') return <ReadyView definition={definition} controller={controller} />;
-  return <RunningView definition={definition} controller={controller} />;
+  if (view.run.status === 'ready') return <ReadyView definition={current} controller={controller} />;
+  return <RunningView definition={current} controller={controller} />;
 }
 
 function ReadyView({ definition, controller }: { definition: TimerDefinition; controller: RunController }) {
@@ -86,7 +101,7 @@ function ReadyView({ definition, controller }: { definition: TimerDefinition; co
 }
 
 function RunningView({ definition, controller }: { definition: TimerDefinition; controller: RunController }) {
-  const { run, snap } = useSyncExternalStore(controller.subscribe, controller.getView);
+  const { run, snap, soundOff } = useSyncExternalStore(controller.subscribe, controller.getView);
   const lockStatus = useSyncExternalStore(wakeLock.subscribe, () => wakeLock.status);
   const [confirmStop, setConfirmStop] = useState(false);
   const { phase } = snap;
@@ -120,6 +135,17 @@ function RunningView({ definition, controller }: { definition: TimerDefinition; 
             )}
           </div>
         </header>
+
+        {soundOff && (
+          <button
+            type="button"
+            onClick={controller.reviveSound}
+            className="flex min-h-touch-run items-center justify-center gap-3 rounded-2xl bg-black/75 px-4 text-xl font-bold active:bg-black/90"
+          >
+            <VolumeX aria-hidden="true" className="size-8 shrink-0" />
+            Son coupé{'\u00a0'}: touche ici pour le remettre
+          </button>
+        )}
 
         {phase.tapLaps ? (
           <button

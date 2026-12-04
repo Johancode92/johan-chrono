@@ -1,17 +1,27 @@
+import { useState } from 'react';
+import { CounterField } from '../../components/Fields';
 import { formatClock, type Phase, type RunSummary, type TimerDefinition } from '../../domain';
+import { countLabel, countOf, withCount } from '../timerLabels';
 
 interface RunSummaryViewProps {
   definition: TimerDefinition;
   phases: readonly Phase[];
   summary: RunSummary;
-  onRestart: () => void;
+  /** Relance, avec le chrono tel quel ou avec un autre nombre de tours. */
+  onRestart: (definition: TimerDefinition) => void;
   onBack: () => void;
 }
 
 const buttonClass = 'min-h-touch-run flex-1 rounded-2xl text-xl font-bold active:opacity-80';
 
-/** Résumé de fin : durée, tours et temps intermédiaires (AMRAP, For Time). */
+/**
+ * Résumé de fin : durée, tours et temps intermédiaires (AMRAP, For Time).
+ * Avant « Recommencer », le nombre de tours se règle sur place.
+ */
 export function RunSummaryView({ definition, phases, summary, onRestart, onBack }: RunSummaryViewProps) {
+  const [count, setCount] = useState(countOf(definition));
+  const label = countLabel(definition);
+  const next = count === null ? definition : withCount(definition, count);
   const countsLaps = phases.some((phase) => phase.tapLaps);
   const title = summary.timeCapped
     ? 'Temps limite atteint'
@@ -22,7 +32,7 @@ export function RunSummaryView({ definition, phases, summary, onRestart, onBack 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 px-6 pt-safe pb-safe">
       <header className="pt-6">
-        <p className="text-lg text-ink-muted">{definition.name}</p>
+        <p className="text-lg text-ink-muted">{next.name}</p>
         <h1 className="text-5xl">{title}</h1>
       </header>
 
@@ -65,13 +75,24 @@ export function RunSummaryView({ definition, phases, summary, onRestart, onBack 
         </section>
       )}
 
-      <div className="mt-auto flex gap-3 pb-6">
-        <button type="button" className={`${buttonClass} border-2 border-ink`} onClick={onBack}>
-          Retour
-        </button>
-        <button type="button" className={`${buttonClass} bg-ink text-paper`} onClick={onRestart}>
-          Recommencer
-        </button>
+      <div className="mt-auto flex flex-col gap-2 pb-6">
+        {count !== null && label && (
+          <div className="border-t border-line pt-2">
+            <CounterField label={label} value={count} onChange={setCount} />
+          </div>
+        )}
+        <div className="flex gap-3">
+          <button type="button" className={`${buttonClass} border-2 border-ink`} onClick={onBack}>
+            Retour
+          </button>
+          <button
+            type="button"
+            className={`${buttonClass} bg-ink text-paper`}
+            onClick={() => onRestart(next)}
+          >
+            Recommencer
+          </button>
+        </div>
       </div>
     </main>
   );

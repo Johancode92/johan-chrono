@@ -41,7 +41,17 @@ export interface RunView {
   snap: RunSnapshot;
   /** Résumé, une fois la course finie ou arrêtée ; null avant. */
   summary: RunSummary | null;
+  /** L'audio est coupé depuis plus de `SOUND_OFF_GRACE_MS` : l'écran propose de le réactiver. */
+  soundOff: boolean;
 }
+
+/**
+ * Délai avant de signaler un son coupé : au retour du fond, iOS rend l'audio
+ * en quelques dizaines de ms, inutile d'afficher un bandeau qui clignote.
+ */
+export const SOUND_OFF_GRACE_MS = 1_500;
+
+const MUTED_STATES: ReadonlySet<string> = new Set(['suspended', 'interrupted', 'closed']);
 
 export interface RunControllerEnv {
   sound?: Pick<
@@ -73,8 +83,10 @@ export interface RunController {
   /** Arrêt (abandon), sans bip final. */
   stop(): void;
   tap(): void;
-  /** Nouvelle course du même chrono, lancée tout de suite. */
-  restart(): void;
+  /** Nouvelle course, lancée tout de suite : du même chrono, ou de `definition` (autre nombre de tours). */
+  restart(definition?: TimerDefinition): void;
+  /** Son coupé par iOS : contexte audio neuf, dans le geste, et bips reprogrammés. */
+  reviveSound(): void;
   /** Branche la page (premier plan, audio) ; rend la sortie, qui coupe tout. */
   connect(): () => void;
 }
@@ -90,10 +102,12 @@ export function createRunController(definition: TimerDefinition, env: RunControl
   const cancelFrame = env.cancelFrame ?? ((id) => cancelAnimationFrame(id));
   const doc = env.document ?? globalThis.document;
 
-  const phases = compile(definition);
+  let phases = compile(definition);
   let run = createRun();
   let schedule: CueSchedule = createCueSchedule();
-  let view: RunView = { run, snap: snapshot(phases, run, now()), summary: null };
+  let view: RunView = { run, snap: snapshot(phases, run, now()), summary: null, soundOff: false };
+  /** Heure à laquelle l'audio s'est coupé ; null tant qu'il marche. */
+  let mutedSince: number | null = null;
   let frameId: number | null = null;
   /** Hors de l'écran (pas encore branché, ou quitté) : plus aucune commande. */
   let disposed = true;
@@ -101,7 +115,8 @@ export function createRunController(definition: TimerDefinition, env: RunControl
 
   const publish = (at: number) => {
     const snap = snapshot(phases, run, at);
-    view = { run, snap, summary: isOver(snap.status) ? summarize(phases, run, at) : null };
+    const soundOff = mutedSince !== null && at - mutedSince >= SOUND_OFF_GRACE_MS;
+    view = { run, snap, summary: isOver(snap.status) ? summarize(phases, run, at) : null, soundOff };
     for (const listener of listeners) listener();
   };
 
@@ -161,6 +176,8 @@ export function createRunController(definition: TimerDefinition, env: RunControl
   const resync = () => {
     if (disposed || (run.status !== 'running' && run.status !== 'paused')) return;
     const at = now();
+    // Le temps passé au fond ne compte pas : iOS rend l'audio juste après le retour
+    if (mutedSince !== null) mutedSince = at;
     player.cancelAll();
     schedule = resetCueSchedule(phases, run, at);
     frame(at);
@@ -177,7 +194,10 @@ export function createRunController(definition: TimerDefinition, env: RunControl
   const onSoundChange = () => {
     const previous = audioState;
     audioState = player.state;
+    if (MUTED_STATES.has(audioState)) mutedSince ??= now();
+    else mutedSince = null;
     if (audioState === 'running' && previous !== 'running') resync();
+    else if (!disposed) publish(now());
   };
 
   const start = ({ freshAudio = true }: { freshAudio?: boolean } = {}) => {
@@ -192,7 +212,9 @@ export function createRunController(definition: TimerDefinition, env: RunControl
   };
 
   return {
-    phases,
+    get phases() {
+      return phases;
+    },
     getView: () => view,
     subscribe(listener) {
       listeners.add(listener);
@@ -204,6 +226,12 @@ export function createRunController(definition: TimerDefinition, env: RunControl
     next: () => command(nextPhase),
     previous: () => command(previousPhase),
     stop: () => command(stopRun),
+    reviveSound() {
+      if (disposed) return;
+      void player.unlock({ fresh: true });
+      mutedSince = null;
+      resync();
+    },
     tap() {
       // Un tour ne change pas le déroulé : rien à reprogrammer, le bip en cours continue
       if (disposed) return;
@@ -211,10 +239,11 @@ export function createRunController(definition: TimerDefinition, env: RunControl
       run = tapLap(phases, run, at);
       publish(at);
     },
-    restart() {
+    restart(next) {
       if (disposed) return;
       player.cancelAll();
       stopLoop();
+      if (next) phases = compile(next);
       run = createRun();
       schedule = createCueSchedule();
       publish(now());

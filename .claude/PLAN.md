@@ -8,7 +8,7 @@ Un seul utilisateur, PWA sur iPhone, pas de store. Cadrage du 28/11/2026.
 | Sujet | Décision |
 |---|---|
 | Types de chronos | Intervalles, Boxe, WOD CrossFit (EMOM, AMRAP, For Time, Tabata) |
-| Chronos enregistrés | Lancer un chrono enregistré d'un tap ; créer, modifier, dupliquer, supprimer |
+| Chronos enregistrés | Lancer un chrono enregistré (réglages ajustables juste avant, ou tout de suite par le menu) ; créer, modifier, dupliquer, supprimer |
 | Modèles au départ | Quelques classiques fournis à la première ouverture (§ 4) |
 | Écran | iPhone posé ou en main |
 | Sons | Bips seulement (pas de voix) |
@@ -52,10 +52,10 @@ Ils sont modifiables et supprimables comme les autres. Un bouton « Remettre les
 
 ## 5. Écrans
 
-1. **Mes chronos** (accueil) : liste des chronos, tap = lancement. Menu par chrono : modifier, dupliquer, supprimer (confirmation). Bouton « Nouveau chrono ».
-2. **Éditeur** : choix du type, puis réglages en gros sélecteurs de durée (min:s) et compteurs ±. Durée totale calculée en direct.
-3. **Course** : plein écran, chiffres géants, une couleur par phase doublée du libellé (TRAVAIL / REPOS / PRÉPA), tour x/y et série x/y. Gros boutons pause, phase précédente et suivante, arrêt (confirmation). Zone de tap pour les tours en AMRAP et For Time. Écran gardé allumé (Wake Lock).
-4. **Résumé** de fin : durée, tours, temps intermédiaires.
+1. **Mes chronos** (accueil) : liste des chronos, tap = réglages du chrono, avec « Démarrer » en bas (enregistre et lance). Menu par chrono : démarrer tout de suite, dupliquer, supprimer (confirmation). Bouton « Nouveau chrono ». *(Changé le 04/12/2026 à la demande de Johan : avant, tap = lancement.)*
+2. **Éditeur** : choix du type, puis réglages en gros sélecteurs de durée (min:s) et compteurs ±. Durée totale calculée en direct. Le nom suit les réglages qu'il contient (« × 6 », « 3’ / 1’ », « 20/10 », « 12’ »). Boutons « Enregistrer » et « Démarrer ».
+3. **Course** : plein écran, chiffres géants, une couleur par phase doublée du libellé (TRAVAIL / REPOS / PRÉPA), tour x/y et série x/y. Gros boutons pause, phase précédente et suivante, arrêt (confirmation). Zone de tap pour les tours en AMRAP et For Time. Écran gardé allumé (Wake Lock). Bandeau « Son coupé » si iOS coupe l'audio en pleine course : un tap le réactive.
+4. **Résumé** de fin : durée, tours, temps intermédiaires. « Recommencer », avec un autre nombre de tours si besoin (enregistré).
 5. **Réglages** : volume des bips, export et import des chronos (fichier JSON), remettre les modèles.
 
 ## 6. Contraintes iPhone (à vérifier en vrai, lot 3)

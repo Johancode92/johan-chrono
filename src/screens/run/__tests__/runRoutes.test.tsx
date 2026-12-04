@@ -6,9 +6,11 @@
  *    null s'il n'existe pas ;
  *  - `#/course/modele/:index` lance un modèle fourni, un index faux montre
  *    « Chrono introuvable » ;
- *  - le son de chaque signal du moteur, début de préparation muet.
+ *  - le son de chaque signal du moteur, début de préparation muet ;
+ *  - « Recommencer » avec un autre nombre de tours l'enregistre dans la
+ *    bibliothèque (nom compris).
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +18,7 @@ import { BUILT_IN_TIMERS } from '../../../domain';
 import { soundForCue } from '../cueSound';
 import { loadBuiltInTimer, loadTimer } from '../loadTimer';
 import { runRoutes } from '../runRoutes';
+import { renderApp } from '../../../test/renderApp';
 
 const renderAt = (path: string) =>
   render(<RouterProvider router={createMemoryRouter(runRoutes, { initialEntries: [path] })} />);
@@ -70,5 +73,21 @@ describe('soundForCue', () => {
     expect(soundForCue({ type: 'phaseStart', atMs: 0, phaseIndex: 2, kind: 'setRest' })).toBe('phaseRest');
     expect(soundForCue({ type: 'phaseStart', atMs: 0, phaseIndex: 2, kind: 'cooldown' })).toBe('phaseRest');
     expect(soundForCue({ type: 'phaseStart', atMs: 0, phaseIndex: 0, kind: 'prep' })).toBeNull();
+  });
+});
+
+describe('recommencer avec un autre nombre de tours', () => {
+  it('le chrono est enregistré avec ses nouveaux tours et son nouveau nom', async () => {
+    const { user, router } = renderApp('/course/builtin-boxe-3-1');
+    await user.click(screen.getByRole('button', { name: 'Démarrer' }));
+    await user.click(screen.getByRole('button', { name: 'Arrêter' }));
+    await user.click(screen.getByRole('button', { name: 'Oui, arrêter' }));
+    await user.click(screen.getByRole('button', { name: 'Rounds, moins' }));
+    await user.click(screen.getByRole('button', { name: 'Recommencer' }));
+    expect(screen.getByText('Round 1/5')).toBeInTheDocument();
+
+    await router.navigate('/');
+    const list = await screen.findByRole('list', { name: 'Chronos' });
+    expect(within(list).getAllByRole('link')[1]).toHaveTextContent('Boxe 3’ / 1’ × 5Boxe · 19:10');
   });
 });

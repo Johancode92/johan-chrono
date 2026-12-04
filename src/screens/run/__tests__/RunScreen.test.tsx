@@ -14,8 +14,12 @@
  *  - arrêt avec confirmation, puis résumé « Arrêté » et écran relâché ;
  *  - fin naturelle : bip final programmé, résumé « Terminé », écran relâché ;
  *  - AMRAP : la zone de tap compte les tours, le résumé les donne ;
+ *  - résumé : « Recommencer » avec un autre nombre de tours (nom compris),
+ *    sans repasser par les réglages ; pas de compteur pour un AMRAP ;
  *  - retour au premier plan : bips annulés au fond, aucun bip en retard au retour ;
- *  - sortie de l'écran : silence et écran relâché.
+ *  - sortie de l'écran : silence et écran relâché ;
+ *  - son coupé par iOS en pleine course : bandeau après 1,5 s (pas pour une
+ *    coupure brève), un tap recrée l'audio et reprogramme les bips.
  *
  * Horloge, images (`requestAnimationFrame`), sons et écran allumé simulés,
  * injectés dans l'écran : le temps n'avance que quand le test le dit.
@@ -26,6 +30,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_TIMERS, type TimerDefinition } from '../../../domain';
 import { requestAutostart, takeAutostart } from '../autostart';
+import type { SoundState } from '../../../services/sound';
 import type { RunControllerEnv } from '../runController';
 import { RunScreen } from '../RunScreen';
 
@@ -36,8 +41,11 @@ function setup(definition: TimerDefinition) {
   let now = 1_000_000;
   let frames: (() => void)[] = [];
   const soundListeners = new Set<() => void>();
+  let soundState: SoundState = 'running';
   const sound = {
-    state: 'running' as const,
+    get state() {
+      return soundState;
+    },
     unlock: vi.fn<(options?: { fresh?: boolean }) => Promise<boolean>>(() => Promise.resolve(true)),
     /** Horloge audio (s) alignée sur l'horloge du test. */
     now: () => now / 1000,
@@ -85,7 +93,14 @@ function setup(definition: TimerDefinition) {
     return calls.map(([kind, at]) => [kind, Math.round(at * 1000 - now)]);
   };
 
-  return { user, view, sound, wakeLock, advance, newBeeps, now: () => now };
+  /** L'audio change d'état, comme iOS le fait (appel, verrouillage). */
+  const setSoundState = (state: SoundState) =>
+    act(() => {
+      soundState = state;
+      for (const l of soundListeners) l();
+    });
+
+  return { user, view, sound, wakeLock, advance, newBeeps, setSoundState, now: () => now };
 }
 
 const label = () => screen.getByTestId('phase-label').textContent;
@@ -225,6 +240,34 @@ describe('RunScreen', () => {
     expect(t.wakeLock.acquire).toHaveBeenCalledTimes(2);
   });
 
+  it('résumé : « Recommencer » avec un autre nombre de tours', async () => {
+    const t = setup(tabata);
+    await t.user.click(screen.getByRole('button', { name: 'Démarrer' }));
+    await t.user.click(screen.getByRole('button', { name: 'Arrêter' }));
+    await t.user.click(screen.getByRole('button', { name: 'Oui, arrêter' }));
+    expect(screen.getByRole('status', { name: 'Tours' })).toHaveTextContent('8');
+
+    await t.user.click(screen.getByRole('button', { name: 'Tours, moins' }));
+    await t.user.click(screen.getByRole('button', { name: 'Tours, moins' }));
+    expect(screen.getByText('Tabata 20/10 × 6')).toBeInTheDocument();
+    t.sound.unlock.mockClear();
+    await t.user.click(screen.getByRole('button', { name: 'Recommencer' }));
+
+    expect(t.sound.unlock).toHaveBeenCalledWith({ fresh: true });
+    expect(label()).toBe('PRÉPA');
+    expect(screen.getByText('Tour 1/6')).toBeInTheDocument();
+    expect(screen.getByText('Reste 3:00')).toBeInTheDocument(); // 10 + 6 × 20 + 5 × 10 s
+  });
+
+  it('résumé d’un AMRAP : pas de compteur de tours à régler', async () => {
+    setup(amrap);
+    await userEvent.click(screen.getByRole('button', { name: 'Démarrer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Arrêter' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, arrêter' }));
+    expect(screen.queryByRole('button', { name: /moins/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Recommencer' })).toBeInTheDocument();
+  });
+
   it('AMRAP : la zone de tap compte les tours, le résumé donne les temps intermédiaires', async () => {
     const t = setup(amrap);
     await t.user.click(screen.getByRole('button', { name: 'Démarrer' }));
@@ -258,6 +301,48 @@ describe('RunScreen', () => {
     expect(t.newBeeps().every(([, inMs]) => Number(inMs) >= 0)).toBe(true);
     expect(label()).toBe('TRAVAIL');
     expect(clock()).toBe('0:04');
+  });
+
+  it('son coupé en pleine course : bandeau après 1,5 s, pas avant', async () => {
+    const t = setup(tabata);
+    await t.user.click(screen.getByRole('button', { name: 'Démarrer' }));
+    t.setSoundState('interrupted');
+    t.advance(1_000);
+    expect(screen.queryByRole('button', { name: /Son coupé/ })).not.toBeInTheDocument();
+    t.advance(600);
+    expect(screen.getByRole('button', { name: /Son coupé/ })).toBeInTheDocument();
+  });
+
+  it('coupure brève (retour du fond) : pas de bandeau', async () => {
+    const t = setup(tabata);
+    await t.user.click(screen.getByRole('button', { name: 'Démarrer' }));
+    t.setSoundState('suspended');
+    t.advance(1_000);
+    t.setSoundState('running');
+    t.advance(2_000);
+    expect(screen.queryByRole('button', { name: /Son coupé/ })).not.toBeInTheDocument();
+  });
+
+  it('un tap sur le bandeau recrée l’audio et reprogramme les bips', async () => {
+    const t = setup(tabata);
+    await t.user.click(screen.getByRole('button', { name: 'Démarrer' }));
+    t.advance(5_000);
+    t.setSoundState('interrupted');
+    t.advance(2_000);
+    t.sound.unlock.mockClear();
+    t.sound.cancelAll.mockClear();
+    t.newBeeps();
+
+    await t.user.click(screen.getByRole('button', { name: /Son coupé/ }));
+    t.setSoundState('running');
+    for (let i = 0; i < 4; i++) t.advance(250); // des images normales jusqu'à 8 s
+
+    expect(t.sound.unlock).toHaveBeenCalledWith({ fresh: true });
+    expect(t.sound.cancelAll).toHaveBeenCalled();
+    // Prépa à 8 s : le « 2 » puis le « 1 » à venir sont reprogrammés
+    expect(t.newBeeps().map(([kind]) => kind)).toContain('countdown');
+    expect(screen.queryByRole('button', { name: /Son coupé/ })).not.toBeInTheDocument();
+    expect(label()).toBe('PRÉPA');
   });
 
   it('sortie de l’écran : silence et écran relâché', async () => {

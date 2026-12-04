@@ -8,7 +8,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { createDefinition, timerDefinitionSchema, type TimerDefinition, type TimerType } from '../domain';
 import { useLibrary } from '../services/useLibrary';
 import { launchFromGesture } from './run/autostart';
-import { countOf, renameCount, TIMER_TYPES, totalLabel, TYPE_LABELS } from './timerLabels';
+import { renameForSettings, TIMER_TYPES, totalLabel, TYPE_LABELS } from './timerLabels';
 
 const FIELD_LABELS: Record<string, string> = {
   prepSeconds: 'Préparation',
@@ -78,10 +78,8 @@ function Editor({ initial, isNew }: { initial: TimerDefinition; isNew: boolean }
   const update = (patch: Record<string, number | string | null>) =>
     setDraft((d) => {
       const next = { ...d, ...patch } as TimerDefinition;
-      // Le « × 6 » du nom suit le nombre de tours
-      const [from, to] = [countOf(d), countOf(next)];
-      if (from !== null && to !== null && from !== to) next.name = renameCount(next.name, from, to);
-      return next;
+      // Le nom suit les réglages qu'il écrit (« × 6 », « 3’ / 1’ »...)
+      return { ...next, name: renameForSettings(d, next) };
     });
 
   const changeType = (type: TimerType) => {
